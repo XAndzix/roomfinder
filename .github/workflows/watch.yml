@@ -1,0 +1,46 @@
+name: RoomMatch watcher
+
+on:
+  schedule:
+    # Each run polls for ~5h40m. Starting a run every 30 min means one is
+    # always queued and takes over within seconds when the current run ends.
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+# Only one watcher at a time; a newer scheduled run waits in the queue.
+concurrency:
+  group: roommatch-watcher
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # to commit seen.json (the list of rooms already alerted)
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      # GitHub pauses scheduled workflows after 60 days without commits.
+      # Make a tiny commit if the repo has been quiet for 45 days.
+      - name: Keep schedule alive
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $((45*24*3600)) ]; then
+            date -u +%F > keepalive.txt
+            git add keepalive.txt
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898299+github-actions[bot]@users.noreply.github.com" \
+                commit -m "Keep schedule alive"
+            git push
+          fi
+
+      - name: Watch RoomMatch
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          CITIES: ${{ vars.CITIES || 'Delft' }}
+          CATEGORY_IDS: ${{ vars.CATEGORY_IDS || '3' }}
+          MAX_RENT: ${{ vars.MAX_RENT }}
+          POLL_SECONDS: ${{ vars.POLL_SECONDS || '60' }}
+        run: python3 notifier.py --run-minutes 340
