@@ -38,6 +38,7 @@ ON_GITHUB = os.environ.get("GITHUB_ACTIONS") == "true"
 API = ("https://roommatching-aanbodapi.zig365.nl/api/v1/actueel-aanbod"
        "?limit=500&locale=en_GB&page=0&sort=-publicationDate")
 DETAILS = "https://www.roommatch.nl/en/offerings/to-rent/details/"
+LISTINGS = "https://www.roommatch.nl/en/offerings/to-rent#?gesorteerd-op=zoekprofiel&toekenning=3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEEN_FILE = os.path.join(HERE, "seen.json")
 
@@ -157,7 +158,7 @@ def main():
     if "--test" in sys.argv:
         if not NTFY_TOPIC:
             sys.exit("NTFY_TOPIC is not set.")
-        push("RoomMatch notifier test", "If you see this, notifications work.", DETAILS, "default")
+        push("RoomMatch notifier test", "If you see this, notifications work.", LISTINGS, "default")
         log("Test notification sent.")
         return
 
@@ -186,7 +187,7 @@ def main():
                     log("  - " + "  ".join(describe(o)))
                 push("RoomMatch notifier is running",
                      f"Watching {', '.join(sorted(CITIES))}. {len(rooms)} matching room(s) already online; "
-                     "you'll be alerted about new ones.", DETAILS, "default")
+                     "you'll be alerted about new ones.", LISTINGS, "default")
                 first_run = False
             else:
                 new_to_alert = new
@@ -203,7 +204,7 @@ def main():
             errors += 1
             log(f"Error fetching listings ({errors}): {e}")
             if errors == 10:
-                push("RoomMatch notifier problem", f"10 failed checks in a row: {e}", DETAILS, "default")
+                push("RoomMatch notifier problem", f"10 failed checks in a row: {e}", LISTINGS, "default")
         time.sleep(POLL_SECONDS if errors == 0 else min(POLL_SECONDS * (errors + 1), 600))
     log("Run time finished; the next scheduled run takes over.")
 
